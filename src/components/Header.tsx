@@ -7,20 +7,20 @@ interface HeaderProps {
     progress: PlayerProgress;
     levelId: string;
     setLevelId: (id: string) => void;
+    onOpenVolume: () => void;
     onOpenSkins: () => void;
     onOpenHelp: () => void;
     onOpenAchievements: () => void;
-    onOpenLevelEditor: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
     progress,
     levelId,
     setLevelId,
+    onOpenVolume,
     onOpenSkins,
     onOpenHelp,
     onOpenAchievements,
-    onOpenLevelEditor,
 }) => {
     return (
         <header className="bg-gray-900 border-b border-gray-800 p-4 flex flex-wrap justify-between items-center gap-4">
@@ -53,11 +53,12 @@ export const Header: React.FC<HeaderProps> = ({
                     <span>🏆</span> <span className="hidden sm:inline">Conquistas</span>
                 </button>
                 <button
-                    onClick={onOpenLevelEditor}
+                    onClick={onOpenVolume}
                     className="bg-purple-600 hover:bg-purple-700 text-white px-3 py-1 rounded font-bold transition-colors flex items-center gap-2 text-sm sm:text-base shrink-0"
                 >
-                    <span>✏️</span> <span className="hidden sm:inline">Editor</span>
+                    <span>🔊</span> <span className="hidden sm:inline">Som</span>
                 </button>
+
                 <select
                     id="level-selector"
                     value={levelId}

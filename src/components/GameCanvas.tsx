@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { Grid, Enemy } from '../engine/types';
 import type { RobotState } from '../engine/Robot';
 
@@ -15,9 +15,113 @@ interface GameCanvasProps {
     enemies?: Enemy[];
 }
 
+// Animation state
+interface AnimationState {
+    x: number;
+    y: number;
+    rotation: number;
+    progress: number;
+}
+
 export const GameCanvas: React.FC<GameCanvasProps> = ({ grid, robot, skinColor, particleEvent, theme: themeId, ghostPath, enemies }) => {
     const canvasRef = useRef<HTMLCanvasElement>(null);
+    const containerRef = useRef<HTMLDivElement>(null);
     const theme = getTheme(themeId);
+
+    const [cellSize, setCellSize] = useState(60);
+    const animationRef = useRef<number>();
+    const [animatedRobot, setAnimatedRobot] = useState<AnimationState>({ x: robot.x, y: robot.y, rotation: 0, progress: 1 });
+    const prevRobotRef = useRef(robot);
+
+    // Responsive canvas sizing - fixed to prevent shrinking
+    useEffect(() => {
+        const updateSize = () => {
+            // Use viewport dimensions instead of container for stability
+            const viewportWidth = window.innerWidth;
+            const viewportHeight = window.innerHeight;
+
+            const gridWidth = grid[0]?.length || 1;
+            const gridHeight = grid.length || 1;
+
+            // Calculate based on available viewport space
+            // Account for header (~80px), padding, and editor panel (33% on desktop)
+            const availableWidth = viewportWidth > 1024 ? viewportWidth * 0.65 : viewportWidth - 40;
+            const availableHeight = viewportHeight - 200; // Header + padding
+
+            const maxCellWidth = Math.floor(availableWidth / gridWidth);
+            const maxCellHeight = Math.floor(availableHeight / gridHeight);
+
+            const newCellSize = Math.max(30, Math.min(60, Math.min(maxCellWidth, maxCellHeight)));
+            setCellSize(newCellSize);
+        };
+
+        updateSize();
+        window.addEventListener('resize', updateSize);
+        return () => window.removeEventListener('resize', updateSize);
+    }, [grid]);
+
+    // Smooth animation logic
+    useEffect(() => {
+        const prevRobot = prevRobotRef.current;
+
+        // Check if robot moved or rotated
+        const moved = prevRobot.x !== robot.x || prevRobot.y !== robot.y;
+        const rotated = prevRobot.facing !== robot.facing;
+
+        if (moved || rotated) {
+            // Start animation
+            const startTime = Date.now();
+            const duration = 300; // 300ms animation
+
+            const startX = prevRobot.x;
+            const startY = prevRobot.y;
+            const targetX = robot.x;
+            const targetY = robot.y;
+
+            const startRotation = { 'N': -90, 'E': 0, 'S': 90, 'W': 180 }[prevRobot.facing];
+            const targetRotation = { 'N': -90, 'E': 0, 'S': 90, 'W': 180 }[robot.facing];
+
+            const animate = () => {
+                const elapsed = Date.now() - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+
+                // Easing function (ease out cubic)
+                const eased = 1 - Math.pow(1 - progress, 3);
+
+                // Interpolate position
+                const currentX = startX + (targetX - startX) * eased;
+                const currentY = startY + (targetY - startY) * eased;
+
+                // Interpolate rotation (handle wrapping)
+                let rotDiff = targetRotation - startRotation;
+                if (Math.abs(rotDiff) > 180) {
+                    rotDiff = rotDiff > 0 ? rotDiff - 360 : rotDiff + 360;
+                }
+                const currentRotation = startRotation + rotDiff * eased;
+
+                setAnimatedRobot({ x: currentX, y: currentY, rotation: currentRotation, progress: eased });
+
+                if (progress < 1) {
+                    animationRef.current = requestAnimationFrame(animate);
+                } else {
+                    setAnimatedRobot({ x: targetX, y: targetY, rotation: targetRotation, progress: 1 });
+                }
+            };
+
+            if (animationRef.current) {
+                cancelAnimationFrame(animationRef.current);
+            }
+            animationRef.current = requestAnimationFrame(animate);
+        }
+
+        prevRobotRef.current = robot;
+
+        return () => {
+            if (animationRef.current) {
+                cancelAnimationFrame(animationRef.current);
+            }
+        };
+    }, [robot]);
 
     useEffect(() => {
         const canvas = canvasRef.current;
@@ -26,7 +130,6 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ grid, robot, skinColor, 
         const ctx = canvas.getContext('2d');
         if (!ctx) return;
 
-        const cellSize = 60;
         const width = grid[0].length * cellSize;
         const height = grid.length * cellSize;
 
@@ -59,15 +162,14 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ grid, robot, skinColor, 
                     ctx.fillStyle = 'rgba(0,0,0,0.2)';
                     ctx.fillRect(posX + 2, posY + cellSize - 8, cellSize - 4, 6);
                 } else if (cell.type === 'start') {
-                    ctx.fillStyle = theme.colors.start + '40'; // Transparent
+                    ctx.fillStyle = theme.colors.start + '40';
                     ctx.fillRect(posX + 4, posY + 4, cellSize - 8, cellSize - 8);
                     ctx.strokeStyle = theme.colors.start;
                     ctx.lineWidth = 2;
                     ctx.strokeRect(posX + 8, posY + 8, cellSize - 16, cellSize - 16);
 
-                    // Text "S"
                     ctx.fillStyle = theme.colors.start;
-                    ctx.font = 'bold 20px Arial';
+                    ctx.font = `bold ${Math.floor(cellSize / 3)}px Arial`;
                     ctx.textAlign = 'center';
                     ctx.textBaseline = 'middle';
                     ctx.fillText('S', posX + cellSize / 2, posY + cellSize / 2);
@@ -78,9 +180,8 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ grid, robot, skinColor, 
                     ctx.lineWidth = 2;
                     ctx.strokeRect(posX + 8, posY + 8, cellSize - 16, cellSize - 16);
 
-                    // Text "E"
                     ctx.fillStyle = theme.colors.end;
-                    ctx.font = 'bold 20px Arial';
+                    ctx.font = `bold ${Math.floor(cellSize / 3)}px Arial`;
                     ctx.textAlign = 'center';
                     ctx.textBaseline = 'middle';
                     ctx.fillText('E', posX + cellSize / 2, posY + cellSize / 2);
@@ -88,10 +189,9 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ grid, robot, skinColor, 
 
                 // Draw Items and Mechanics
                 if (cell.type === 'teleporter') {
-                    // Draw Teleporter
                     const centerX = posX + cellSize / 2;
                     const centerY = posY + cellSize / 2;
-                    ctx.fillStyle = '#8B5CF6'; // Violet
+                    ctx.fillStyle = '#8B5CF6';
                     ctx.beginPath();
                     ctx.arc(centerX, centerY, cellSize / 3, 0, Math.PI * 2);
                     ctx.fill();
@@ -99,24 +199,20 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ grid, robot, skinColor, 
                     ctx.lineWidth = 2;
                     ctx.stroke();
 
-                    // Inner swirl or effect
                     ctx.strokeStyle = '#C4B5FD';
                     ctx.beginPath();
                     ctx.arc(centerX, centerY, cellSize / 5, 0, Math.PI * 1.5);
                     ctx.stroke();
                 } else if (cell.type === 'door') {
-                    // Draw Door
-                    ctx.fillStyle = cell.isOpen ? '#10B981' : '#EF4444'; // Green open, Red closed
+                    ctx.fillStyle = cell.isOpen ? '#10B981' : '#EF4444';
                     ctx.fillRect(posX + 5, posY + 5, cellSize - 10, cellSize - 10);
                     ctx.strokeStyle = '#1F2937';
                     ctx.lineWidth = 2;
                     ctx.strokeRect(posX + 5, posY + 5, cellSize - 10, cellSize - 10);
 
-                    // Door detail
                     ctx.fillStyle = '#1F2937';
                     ctx.fillRect(posX + cellSize / 2 - 2, posY + 5, 4, cellSize - 10);
                 } else if (cell.type === 'button') {
-                    // Draw Button
                     const centerX = posX + cellSize / 2;
                     const centerY = posY + cellSize / 2;
                     ctx.fillStyle = '#EF4444';
@@ -130,12 +226,12 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ grid, robot, skinColor, 
 
                 if (cell.item) {
                     if (cell.item.type === 'gear') {
-                        // Draw Gear (Cogwheel)
                         const centerX = posX + cellSize / 2;
                         const centerY = posY + cellSize / 2;
-                        const outerRadius = 14;
-                        const innerRadius = 10;
-                        const holeRadius = 4;
+                        const scaleFactor = cellSize / 60;
+                        const outerRadius = 14 * scaleFactor;
+                        const innerRadius = 10 * scaleFactor;
+                        const holeRadius = 4 * scaleFactor;
                         const teeth = 8;
 
                         ctx.fillStyle = '#F59E0B';
@@ -155,17 +251,16 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ grid, robot, skinColor, 
                         ctx.fill();
                         ctx.stroke();
 
-                        // Center hole
                         ctx.beginPath();
                         ctx.arc(centerX, centerY, holeRadius, 0, Math.PI * 2);
-                        ctx.fillStyle = '#1F2937'; // Dark gray hole
+                        ctx.fillStyle = '#1F2937';
                         ctx.fill();
                     } else if (cell.item.type === 'battery') {
-                        // Draw Battery
+                        const scaleFactor = cellSize / 60;
                         ctx.fillStyle = '#10B981';
-                        ctx.fillRect(posX + 20, posY + 15, 20, 30);
+                        ctx.fillRect(posX + 20 * scaleFactor, posY + 15 * scaleFactor, 20 * scaleFactor, 30 * scaleFactor);
                         ctx.fillStyle = '#059669';
-                        ctx.fillRect(posX + 25, posY + 10, 10, 5);
+                        ctx.fillRect(posX + 25 * scaleFactor, posY + 10 * scaleFactor, 10 * scaleFactor, 5 * scaleFactor);
                     }
                 }
             });
@@ -174,12 +269,10 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ grid, robot, skinColor, 
         // Draw Ghost Path
         if (ghostPath && ghostPath.length > 0) {
             ctx.beginPath();
-            ctx.strokeStyle = theme.colors.start + '80'; // Semi-transparent
+            ctx.strokeStyle = theme.colors.start + '80';
             ctx.lineWidth = 4;
-            ctx.setLineDash([10, 10]); // Dashed line
+            ctx.setLineDash([10, 10]);
 
-            // Start from current robot position or first point?
-            // Ghost path includes start position.
             if (ghostPath.length > 0) {
                 const startX = ghostPath[0].x * cellSize + cellSize / 2;
                 const startY = ghostPath[0].y * cellSize + cellSize / 2;
@@ -193,7 +286,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ grid, robot, skinColor, 
             }
 
             ctx.stroke();
-            ctx.setLineDash([]); // Reset dash
+            ctx.setLineDash([]);
         }
 
         // Draw Enemies
@@ -201,54 +294,58 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ grid, robot, skinColor, 
             enemies.forEach(enemy => {
                 const enemyX = enemy.x * cellSize + cellSize / 2;
                 const enemyY = enemy.y * cellSize + cellSize / 2;
+                const scaleFactor = cellSize / 60;
 
-                ctx.fillStyle = '#DC2626'; // Red
+                ctx.fillStyle = '#DC2626';
                 ctx.beginPath();
-                ctx.arc(enemyX, enemyY, cellSize / 3, 0, Math.PI * 2);
+                ctx.arc(enemyX, enemyY, (cellSize / 3), 0, Math.PI * 2);
                 ctx.fill();
 
-                // Eyes
                 ctx.fillStyle = '#FFFFFF';
                 ctx.beginPath();
-                ctx.arc(enemyX - 5, enemyY - 2, 4, 0, Math.PI * 2);
-                ctx.arc(enemyX + 5, enemyY - 2, 4, 0, Math.PI * 2);
+                ctx.arc(enemyX - 5 * scaleFactor, enemyY - 2 * scaleFactor, 4 * scaleFactor, 0, Math.PI * 2);
+                ctx.arc(enemyX + 5 * scaleFactor, enemyY - 2 * scaleFactor, 4 * scaleFactor, 0, Math.PI * 2);
                 ctx.fill();
 
                 ctx.fillStyle = '#000000';
                 ctx.beginPath();
-                ctx.arc(enemyX - 5, enemyY - 2, 2, 0, Math.PI * 2);
-                ctx.arc(enemyX + 5, enemyY - 2, 2, 0, Math.PI * 2);
+                ctx.arc(enemyX - 5 * scaleFactor, enemyY - 2 * scaleFactor, 2 * scaleFactor, 0, Math.PI * 2);
+                ctx.arc(enemyX + 5 * scaleFactor, enemyY - 2 * scaleFactor, 2 * scaleFactor, 0, Math.PI * 2);
                 ctx.fill();
             });
         }
 
-        // Draw Robot
-        const robotX = robot.x * cellSize + cellSize / 2;
-        const robotY = robot.y * cellSize + cellSize / 2;
+        // Draw Robot with smooth animation
+        const robotX = animatedRobot.x * cellSize + cellSize / 2;
+        const robotY = animatedRobot.y * cellSize + cellSize / 2;
 
         ctx.save();
         ctx.translate(robotX, robotY);
+        ctx.rotate((animatedRobot.rotation * Math.PI) / 180);
 
-        // Rotation
-        const rotation = { 'N': -90, 'E': 0, 'S': 90, 'W': 180 }[robot.facing];
-        ctx.rotate((rotation * Math.PI) / 180);
+        // Robot shadow (for depth)
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+        ctx.beginPath();
+        ctx.ellipse(2, 4, cellSize / 3, cellSize / 4.5, 0, 0, Math.PI * 2);
+        ctx.fill();
 
-        // Robot Body (Rounded Rectangle)
+        // Robot Body
         ctx.fillStyle = skinColor;
-        const bodySize = 40;
-        const radius = 8;
+        const bodySize = cellSize * 0.66;
+        const radius = cellSize * 0.13;
         ctx.beginPath();
         ctx.roundRect(-bodySize / 2, -bodySize / 2, bodySize, bodySize, radius);
         ctx.fill();
 
-        // Robot Face (Emoji)
-        ctx.font = '30px Arial';
+        // Robot Face
+        const fontSize = Math.floor(cellSize * 0.5);
+        ctx.font = `${fontSize}px Arial`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText('🤖', 0, 2);
 
         // Direction Indicator
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
         ctx.beginPath();
         ctx.moveTo(bodySize / 2 - 5, -5);
         ctx.lineTo(bodySize / 2 + 5, 0);
@@ -257,26 +354,30 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ grid, robot, skinColor, 
 
         ctx.restore();
 
-    }, [grid, robot, skinColor, theme, ghostPath, enemies]);
+    }, [grid, animatedRobot, skinColor, theme, ghostPath, enemies, cellSize]);
 
     if (!grid || grid.length === 0 || !grid[0]) return null;
 
-    const cellSize = 60; // Must match the one in useEffect
     const width = grid[0].length * cellSize;
     const height = grid.length * cellSize;
 
     return (
-        <div className="inline-block border-4 border-gray-800 bg-gray-900 p-2 rounded-lg shadow-xl relative">
-            <canvas ref={canvasRef} className="block" style={{ width: width, height: height }} />
-
-            {/* Particle Layer - Rendered as React component on top of canvas */}
-            {particleEvent && (
-                <ParticleSystem
-                    x={particleEvent.x * cellSize + cellSize / 2}
-                    y={particleEvent.y * cellSize + cellSize / 2}
-                    active={true}
+        <div ref={containerRef} className="w-full h-full flex items-center justify-center p-2">
+            <div className="inline-block border-4 border-gray-800 bg-gray-900 p-2 rounded-lg shadow-xl relative">
+                <canvas
+                    ref={canvasRef}
+                    className="block"
+                    style={{ width: width, height: height, maxWidth: '100%', maxHeight: '100%' }}
                 />
-            )}
+
+                {particleEvent && (
+                    <ParticleSystem
+                        x={particleEvent.x * cellSize + cellSize / 2}
+                        y={particleEvent.y * cellSize + cellSize / 2}
+                        active={true}
+                    />
+                )}
+            </div>
         </div>
     );
 };

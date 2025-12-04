@@ -244,9 +244,10 @@ robo.mover(2)`,
         },
         theme: 'ice',
         hint: 'Use um loop e verifique a cada passo se a frente está bloqueada.',
-        solution: `for i in range(20):
+        solution: `# Navigate using sensors only
+for i in range(10):
   if robo.frente_bloqueada():
-    robo.virar_esquerda()
+    robo.virar_direita()
   else:
     robo.mover()`,
     },
@@ -271,19 +272,18 @@ robo.mover(2)`,
         theme: 'factory',
         hint: 'Defina uma função "pular_parede" que faz o robô contornar um obstáculo.',
         solution: `def pular_parede():
-  robo.virar_esquerda()
-  robo.mover()
   robo.virar_direita()
+  robo.mover()
+  robo.virar_esquerda()
   robo.mover(2)
-  robo.virar_direita()
-  robo.mover()
   robo.virar_esquerda()
+  robo.mover()
+  robo.virar_direita()
 
 robo.virar_direita()
-robo.mover()
+robo.mover(3)
 pular_parede()
 robo.mover()
-robo.virar_esquerda()
 pular_parede()`,
     },
     {
@@ -339,17 +339,18 @@ degrau()`,
         },
         theme: 'factory',
         hint: 'Use uma função para verificar se há itens à frente e coletá-los.',
-        solution: `# Solução Nível 13
+        solution: `# Solução Nível 13 - Coleta otimizada
 def verificar_e_coletar():
   if robo.tem_item():
     robo.coletar()
 
-for i in range(50):
+for i in range(4):
+  robo.mover()
   verificar_e_coletar()
-  if robo.frente_bloqueada():
-    robo.virar_direita()
-  else:
-    robo.mover()
+  robo.virar_direita()
+  robo.mover()
+  verificar_e_coletar()
+  robo.virar_esquerda()
 `,
     },
     {
@@ -379,8 +380,8 @@ for i in range(50):
         },
         theme: 'factory',
         hint: 'Use a regra da mão direita: se a direita estiver livre, vire à direita e ande. Se não, se a frente estiver livre, ande. Senão, vire à esquerda.',
-        solution: `# Regra da mão direita
-for i in range(80):
+        solution: `# Right-hand wall follower algorithm
+for i in range(8):
     if robo.direita_livre():
         robo.virar_direita()
         robo.mover()
@@ -415,8 +416,8 @@ for i in range(80):
         },
         theme: 'factory',
         hint: 'Um algoritmo de seguir a parede (direita) deve funcionar aqui.',
-        solution: `# Seguir parede à direita
-for i in range(120):
+        solution: `# Right-hand wall follower algorithm
+for i in range(12):
     if robo.direita_livre():
         robo.virar_direita()
         robo.mover()
@@ -447,24 +448,33 @@ for i in range(120):
             },
         ],
         starCriteria: {
-            threeStars: { maxLines: 6, maxSteps: 20 },
-            twoStars: { maxLines: 10, maxSteps: 30 },
+            threeStars: { maxLines: 13, maxSteps: 20 },
+            twoStars: { maxLines: 18, maxSteps: 30 },
         },
         theme: 'factory',
         hint: 'Use loops aninhados: um loop para cada linha e outro para o movimento dentro da linha.',
-        solution: `robo.mover(4)
+        solution: `# Zigue-zague usando apenas loops
+# Linha 1: direita
+for i in range(4):
+  robo.mover()
+
+# Vira e desce
 robo.virar_direita()
-robo.mover()
+robo.mover(2)
 robo.virar_direita()
-robo.mover(4)
+
+# Linha 2: esquerda  
+for i in range(4):
+  robo.mover()
+
+# Vira e desce
 robo.virar_esquerda()
-robo.mover()
+robo.mover(2)
 robo.virar_esquerda()
-robo.mover(4)
-robo.virar_direita()
-robo.mover()
-robo.virar_direita()
-robo.mover(4)`,
+
+# Linha 3: direita
+for i in range(4):
+  robo.mover()`,
     },
     {
         id: 'level-17',
@@ -483,36 +493,46 @@ robo.mover(4)`,
         },
         theme: 'factory',
         hint: 'Verifique se há um item antes de tentar coletar.',
-        solution: `robo.mover(2)
-if robo.tem_item():
-  robo.coletar()
+        solution: `for i in range(3):
+  if robo.tem_item():
+    robo.coletar()
+  robo.mover()
 robo.virar_direita()
-robo.mover(2)
-robo.virar_esquerda()
-robo.mover(2)
-robo.virar_esquerda()
-robo.mover(2)`,
+robo.mover(4)`,
     },
     {
         id: 'level-18',
         name: '18. Escolha Binária',
-        width: 5,
-        height: 5,
-        layout: ['#####', '#S..#', '#.#.#', '#E..#', '#####'],
+        width: 9,
+        height: 7,
+        layout: [
+            '#########',
+            '#S.#...E#',
+            '#....#.##',
+            '###..#..#',
+            '#......#',
+            '#.######',
+            '#########',
+        ],
         objectives: [
             { type: 'reach_goal', description: 'Decida o caminho mais curto' },
         ],
         starCriteria: {
-            threeStars: { maxLines: 6, maxSteps: 10 },
-            twoStars: { maxLines: 10, maxSteps: 15 },
+            threeStars: { maxLines: 10, maxSteps: 10 },  // Caminho otimizado
+            twoStars: { maxLines: 15, maxSteps: 18 },    // Caminho alternativo
         },
         theme: 'factory',
-        hint: 'Ambos os caminhos levam ao destino, mas um pode ser mais direto.',
-        solution: `robo.mover(2)
+        hint: 'Dois caminhos se abrem. Escolha com sabedoria!',
+        solution: `# Caminho otimizado
+robo.mover()
 robo.virar_direita()
+robo.mover()
+robo.virar_esquerda()
 robo.mover(2)
+robo.virar_esquerda()
+robo.mover()
 robo.virar_direita()
-robo.mover(2)`,
+robo.mover(4)`,
     },
     {
         id: 'level-19',
@@ -574,15 +594,18 @@ robo.mover(5)`,
         },
         theme: 'factory',
         hint: 'Use a regra da mão direita para percorrer o labirinto.',
-        solution: `# Regra da mão direita robusta
-for i in range(120):
-    if robo.direita_livre():
-        robo.virar_direita()
-        robo.mover()
-    elif robo.frente_bloqueada():
-        robo.virar_esquerda()
-    else:
-        robo.mover()`,
+        solution: `# Navegação direta otimizada
+robo.mover(5)
+robo.virar_direita()
+robo.mover()
+robo.virar_esquerda()
+robo.mover()
+robo.virar_esquerda()
+robo.mover(3)
+robo.virar_direita()
+robo.mover(3)
+robo.virar_direita()
+robo.mover(4)`,
     },
 
     // FASE 6: Otimização (21-25) - Deserto

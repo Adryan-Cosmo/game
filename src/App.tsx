@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { LevelManager } from './engine/LevelManager';
 import { WinModal } from './components/WinModal';
 import { CommandHelpModal } from './components/CommandHelpModal';
@@ -7,9 +7,10 @@ import { TutorialOverlay } from './components/TutorialOverlay';
 import { Header } from './components/Header';
 import { GameView } from './components/GameView';
 import { EditorPanel } from './components/EditorPanel';
-import { LevelEditor } from './components/LevelEditor';
+import { VolumeControl } from './components/VolumeControl';
 import { AchievementsModal } from './components/AchievementsModal';
 import { useGameEngine } from './hooks/useGameEngine';
+import { AudioManager } from './engine/AudioManager';
 import type { SkinId } from './engine/types';
 
 // Helper for skin colors
@@ -24,8 +25,13 @@ const getSkinColor = (id: SkinId) => {
 };
 
 function App() {
-  const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [isAchievementsOpen, setIsAchievementsOpen] = useState(false);
+  const [isVolumeOpen, setIsVolumeOpen] = useState(false);
+
+  // Initialize audio on mount
+  useEffect(() => {
+    AudioManager.init();
+  }, []);
   const {
     levelId, setLevelId,
     isHelpOpen, setIsHelpOpen,
@@ -59,16 +65,8 @@ function App() {
 
   return (
     <div className="min-h-screen bg-gray-950 text-white font-sans flex flex-col">
-      {isEditorOpen && (
-        <LevelEditor
-          onClose={() => setIsEditorOpen(false)}
-          onSave={(config) => {
-            console.log('Level saved:', config);
-            // Here we could add it to LevelManager if we wanted to play it immediately
-            setIsEditorOpen(false);
-          }}
-        />
-      )}
+      <VolumeControl isOpen={isVolumeOpen} onClose={() => setIsVolumeOpen(false)} />
+
 
       <AchievementsModal
         isOpen={isAchievementsOpen}
@@ -114,10 +112,11 @@ function App() {
         progress={progress}
         levelId={levelId}
         setLevelId={setLevelId}
+        onOpenVolume={() => setIsVolumeOpen(true)}
         onOpenSkins={() => setIsSkinSelectorOpen(true)}
         onOpenHelp={() => setIsHelpOpen(true)}
         onOpenAchievements={() => setIsAchievementsOpen(true)}
-        onOpenLevelEditor={() => setIsEditorOpen(true)}
+
       />
 
       <main className="flex-1 flex flex-col lg:flex-row overflow-hidden">
