@@ -1,0 +1,8 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Custom Pixel Art Styles can go here */
+body {
+  image-rendering: pixelated;
+}
